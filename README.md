@@ -6,17 +6,27 @@ Header only (`NBSPSC_Queue.hpp`), C++11.
 Exactly one thread may push, and exactly one thread may pop.
 
 ```cpp
+#include "NBSPSC_Queue.hpp"
+#include <string>
+
+struct Message {
+    int         id;
+    std::string text;
+};
+
 NBSPSC_Queue<Message, 1024> queue;   // holds exactly 1024 elements
 
 // producer (recommended) : zero copy, fill the slot in place
 Message* slot;
 if (queue.PreparePush(&slot) == QUEUE_OK) {
-    slot->id = 1;                    // a slot is reused: set every field
+    slot->id   = 1;                  // a slot is reused: set every field
+    slot->text = "hello";
     queue.CommitPush();              // now visible to the consumer
 }
 
 // producer : for compatibility with the existing usage. One copy, or one move.
 // Prefer PreparePush / CommitPush where possible.
+Message message = {2, "world"};
 queue.Push(message);                 // QUEUE_OK or QUEUE_FULL
 queue.Push(std::move(message));      // message is untouched if QUEUE_FULL
 
