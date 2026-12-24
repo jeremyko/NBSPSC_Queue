@@ -101,8 +101,49 @@ queue.CommitPush();    // the consumer gets id = 4, text = "hello" (wrong)
 ```
 
 So set every field, and clear the ones you have no value for (`slot->text.clear()`).
-Also call `clear()` before appending to a container, such as `push_back()` on a
-`std::vector`. `Push()` does not have this problem: it overwrites the whole slot.
+
+**Containers: call `clear()` before appending.** Assigning replaces the old content,
+but appending adds to it. For example, with `items` added to `Message`:
+
+```cpp
+struct Message {
+    int              id;
+    std::string      text;
+    std::vector<int> items;    // added
+};
+```
+
+If the slot still contains `items = {10, 20}` from an old message:
+
+```cpp
+// wrong
+slot->items.push_back(30);     // {10, 20, 30} : added after the old data
+
+// right
+slot->items.clear();           // {}
+slot->items.push_back(30);     // {30}
+```
+
+| operation | old content | `clear()` first |
+|---|---|---|
+| `items = other`, `items.assign(...)`, `text = "abc"` | replaced | not needed |
+| `items.push_back(x)`, `items.insert(...)`, `text += "abc"`, `text.append(...)` | **kept** | **needed** |
+
+`clear()` on a `std::vector` keeps its memory, so the slot is still reused without
+a new allocation.
+
+**`Push()` does not have this problem.** It assigns your whole message to the slot
+(`slot = message`), so every field is replaced:
+
+```cpp
+Message message;                 // your own variable: items is empty
+message.id = 4;
+message.items.push_back(30);     // {30}
+queue.Push(message);             // {10, 20} in the slot is replaced by {30}
+```
+
+But if you keep using the same `message` variable in a loop, it is your variable
+that accumulates old data, so `message.items.clear()` is needed there too.
 
 Slots are reused for speed: a `std::string` keeps the memory it already has, so
 nothing is allocated as long as the new text fits in it.
