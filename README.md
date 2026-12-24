@@ -77,6 +77,36 @@ kept for compatibility, and is still fine when the message already exists.
 - Without `CommitPush()` nothing is sent, and the next `PreparePush()` returns the
   same slot. So it is safe to give up halfway, for example when `recv()` fails.
 
+### A slot is reused
+The queue does not create a new space for each message. It creates its slots once
+and goes around them, so the slot returned by `PreparePush()` is not empty: it may
+still contain an old message. For example, a queue of capacity 2 has 3 slots (one
+is always left unused, to tell "full" from "empty"):
+
+```
+1st message -> slot 0
+2nd message -> slot 1
+3rd message -> slot 2
+4th message -> slot 0   <- still contains the 1st message
+```
+
+`CommitPop()` only marks the slot as free, it does not clear it. If you set only
+some of the fields, the old values of the others are sent:
+
+```cpp
+// the 1st message was : id = 1, text = "hello"
+
+slot->id = 4;          // the same slot again, but text is not set
+queue.CommitPush();    // the consumer gets id = 4, text = "hello" (wrong)
+```
+
+So set every field, and clear the ones you have no value for (`slot->text.clear()`).
+Also call `clear()` before appending to a container, such as `push_back()` on a
+`std::vector`. `Push()` does not have this problem: it overwrites the whole slot.
+
+Slots are reused for speed: a `std::string` keeps the memory it already has, so
+nothing is allocated as long as the new text fits in it.
+
 ## build
 ```
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
