@@ -1,26 +1,49 @@
-cmake_minimum_required (VERSION 2.8) 
+cmake_minimum_required(VERSION 3.14)
+project(NBSPSC_Queue CXX)
 
-project (NBSPSC_Queue)
+# Header-only library
+add_library(NBSPSC_Queue INTERFACE)
+target_include_directories(NBSPSC_Queue INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_features(NBSPSC_Queue INTERFACE cxx_std_11)
 
-include_directories(.)
-
-SET(CMAKE_CXX_STANDARD 11) 
-
-if(WIN32)
-   SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /nologo /W3 /Gy /EHsc")
-   SET(CMAKE_CXX_FLAGS_DEBUG           " /MTd /ZI /Od ")
-   SET(CMAKE_CXX_FLAGS_RELEASE         " /MT  /O3 ")   
-elseif(APPLE OR CMAKE_SYSTEM_NAME MATCHES "Linux")   
-   SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pthread") 
-   SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall")
-   SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -g")   
+# Used through add_subdirectory()/FetchContent: only the library is needed.
+if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    return()
 endif()
 
-if(WIN32)    
-    add_definitions(/wd4244 /wd4324)
-elseif(APPLE OR CMAKE_SYSTEM_NAME MATCHES "Linux")    
-    add_definitions(-Wall)
+option(NBSPSC_BUILD_SAMPLE    "Build the sample"                         ON)
+option(NBSPSC_BUILD_TESTS     "Build the tests (downloads GoogleTest)"   ON)
+option(NBSPSC_BUILD_BENCHMARK "Build the benchmark"                      ON)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
+if(NOT CMAKE_CXX_STANDARD)
+    set(CMAKE_CXX_STANDARD 11)
+endif()
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_subdirectory (sample)
+find_package(Threads REQUIRED)
 
+function(nbspsc_add_executable name)
+    add_executable(${name} ${ARGN})
+    target_link_libraries(${name} PRIVATE NBSPSC_Queue Threads::Threads)
+    if(MSVC)
+        # C4324: padding because of alignas, which is intended
+        target_compile_options(${name} PRIVATE /W4 /wd4324 /EHsc)
+    else()
+        target_compile_options(${name} PRIVATE -Wall -Wextra)
+    endif()
+endfunction()
+
+if(NBSPSC_BUILD_SAMPLE)
+    add_subdirectory(sample)
+endif()
+if(NBSPSC_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
+if(NBSPSC_BUILD_BENCHMARK)
+    add_subdirectory(benchmark)
+endif()

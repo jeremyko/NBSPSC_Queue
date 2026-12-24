@@ -1,3 +1,1 @@
-add_executable (test test.cpp)
-
-
+nbspsc_add_executable(nbspsc_sample test.cpp)

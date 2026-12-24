@@ -1,0 +1,1 @@
+nbspsc_add_executable(nbspsc_benchmark benchmark.cpp)
